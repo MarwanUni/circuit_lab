@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lucas-Nülle Multi Power Supply + Universal Patch Panel & Breadboard</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="toolbar">
+    <div class="tb-group">
+      <button class="tb-btn active" data-tool="patch_wire" title="Click source then target socket (Right-click wire to delete)">Patch Wire</button>
+      <button class="tb-btn" data-tool="jumper_plug" title="Click between adjacent nodes to toggle a 2-pin jumper bridge">Jumper Plug</button>
+      <button class="tb-btn" data-tool="probe" title="Click two sockets (+ then -) to measure DC, AC RMS, Vpp & waveform">Probe Mode</button>
+    </div>
+
+    <div class="tb-sep"></div>
+
+    <div class="tb-group">
+      <span class="tb-lbl">Lead:</span>
+      <button class="color-btn active" data-color="Red"><span class="swatch" style="background:#e53935"></span>Red</button>
+      <button class="color-btn" data-color="Black"><span class="swatch" style="background:#262a30"></span>Black</button>
+      <button class="color-btn" data-color="Yellow"><span class="swatch" style="background:#fbc02d"></span>Yellow</button>
+      <button class="color-btn" data-color="Green"><span class="swatch" style="background:#43a047"></span>Green</button>
+      <button class="color-btn" data-color="Blue"><span class="swatch" style="background:#1e88e5"></span>Blue</button>
+    </div>
+
+    <div class="tb-sep"></div>
+
+    <button id="verifyBtn" class="verify-btn" title="Check short circuits, component faults, and energize PSU">Verify &amp; Run Simulation</button>
+
+    <div class="tb-sep"></div>
+
+    <div class="dropdown">
+      <button id="presetsBtn" class="tb-btn">Presets ▾</button>
+      <div id="presetsMenu" class="dropdown-menu hidden">
+        <button data-preset="bridge">Full-Wave Bridge Rectifier (4 Diodes / BR1 + 1 kΩ)</button>
+        <button data-preset="led">LED Test Circuit (+5V + 470 Ω + Red LED)</button>
+      </div>
+    </div>
+
+    <button id="clearBtn" class="tb-btn">Clear Board</button>
+    <button id="saveJsonBtn" class="tb-btn">Save JSON</button>
+    <button id="loadJsonBtn" class="tb-btn">Load JSON</button>
+    <input id="loadJsonInput" type="file" accept=".json,application/json" hidden />
+
+    <div class="tb-sep"></div>
+
+    <div class="tb-group">
+      <span class="tb-lbl">Board:</span>
+      <button class="board-btn active" data-board="patch_panel">Patch Panel</button>
+      <button class="board-btn" data-board="breadboard">Breadboard</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <button id="leftExpandBtn" class="edge-bar hidden" title="Show Component Palette">▶</button>
+
+    <!-- Left Sidebar: Component Palette -->
+    <aside id="leftSidebar" class="sidebar left-sidebar">
+      <section class="side-card palette-card">
+        <div class="card-header">
+          <span class="card-title">COMPONENT PALETTE</span>
+          <button id="leftCollapseBtn" class="collapse-btn" title="Hide Component Palette">◀</button>
+        </div>
+        <div class="palette-sub">Plug-In Modules (2 to 5 Pins)</div>
+        <div class="card-divider"></div>
+
+        <div id="paletteList" class="palette-scroll"></div>
+
+        <div class="card-divider"></div>
+        <button id="customResBtn" class="palette-action-btn" title="Set resistance (Ω) and power limit (W) for Custom Resistor modules">
+          Custom R Spec: 1 kΩ / 0.25W
+        </button>
+        <button id="rotateBtn" class="palette-action-btn" title="Rotate component orientation (Shortcut: R)">
+          Rotate (R): 0°
+        </button>
+        <div class="palette-hint">
+          Click grid to snap • Press R to rotate<br />
+          Double-click resistor to edit Ω / W limit<br />
+          Right-click wire/part to remove
+        </div>
+      </section>
+    </aside>
+
+    <!-- Center Trainer Canvas -->
+    <section class="canvas-wrap">
+      <canvas id="boardCanvas" width="1280" height="720"></canvas>
+    </section>
+
+    <!-- Right Sidebar: Live Inspector + Virtual Multimeter & Scope -->
+    <aside id="rightSidebar" class="sidebar right-sidebar">
+      <section class="side-card inspector-card">
+        <div class="card-header">
+          <span class="card-title">LIVE CIRCUIT INSPECTOR</span>
+          <span id="inspectorBadge" class="badge">LIVE</span>
+          <button id="rightCollapseBtn" class="collapse-btn" title="Hide Right Sidebar">▶</button>
+        </div>
+        <canvas id="schematicCanvas" width="320" height="190"></canvas>
+        <div id="inspectorSummary" class="coord-pill">Nets: 0 • Leads/Jumpers: 0 • Parts: 0</div>
+        <div id="diagList" class="diag-list"></div>
+      </section>
+
+      <section class="side-card meter-card">
+        <div class="card-header">
+          <span class="card-title">VIRTUAL MULTIMETER &amp; SCOPE</span>
+          <button id="clearProbesBtn" class="mini-btn">Clear Probes</button>
+        </div>
+        <div id="probeCoords" class="coord-pill">+ — &nbsp;|&nbsp; - —</div>
+        <div class="lcd-grid">
+          <div class="lcd-box">
+            <div class="lcd-cap">DC VOLTAGE</div>
+            <div id="dcVal" class="lcd-val">---</div>
+          </div>
+          <div class="lcd-box">
+            <div class="lcd-cap">AC RMS</div>
+            <div id="acVal" class="lcd-val">---</div>
+          </div>
+          <div class="lcd-box">
+            <div class="lcd-cap">PEAK-TO-PEAK</div>
+            <div id="vppVal" class="lcd-val">---</div>
+          </div>
+        </div>
+        <canvas id="scopeCanvas" width="320" height="170"></canvas>
+      </section>
+    </aside>
+
+    <button id="rightExpandBtn" class="edge-bar hidden" title="Show Live Circuit Inspector & Multimeter">◀</button>
+  </main>
+
+  <footer class="statusbar">
+    <span id="statusText">Ready. Toggle PSU power, wire sockets, or click 'Verify &amp; Run Simulation'.</span>
+    <span id="summaryPill" class="summary-pill">PSU OFF | VAR 12.0V | Wires: 0 | Jumpers: 0 | Parts: 0</span>
+  </footer>
+
+  <!-- Resistor Characteristics Modal -->
+  <div id="resistorModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-title" id="resModalTitle">Resistor Characteristics</div>
+      <label class="modal-row">
+        <span>Resistance (Ω):</span>
+        <input id="resOhmInput" type="number" min="0.5" max="10000000" step="10" value="1000" />
+      </label>
+      <div class="chip-row" id="resQuickRow">
+        <button type="button" data-r="100">100Ω</button>
+        <button type="button" data-r="220">220Ω</button>
+        <button type="button" data-r="470">470Ω</button>
+        <button type="button" data-r="1000">1kΩ</button>
+        <button type="button" data-r="4700">4.7k</button>
+        <button type="button" data-r="10000">10k</button>
+      </div>
+      <label class="modal-row">
+        <span>Power Limit (W):</span>
+        <input id="resWattInput" type="number" min="0.05" max="100" step="0.25" value="0.25" />
+      </label>
+      <div class="chip-row" id="wattQuickRow">
+        <button type="button" data-w="0.25">0.25W</button>
+        <button type="button" data-w="0.5">0.5W</button>
+        <button type="button" data-w="1">1W</button>
+        <button type="button" data-w="2">2W</button>
+        <button type="button" data-w="5">5W</button>
+        <button type="button" data-w="10">10W</button>
+      </div>
+      <div class="modal-actions">
+        <button id="resCancelBtn" class="tb-btn">Cancel</button>
+        <button id="resOkBtn" class="verify-btn">Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Short Circuit Alert Modal -->
+  <div id="shortModal" class="modal-backdrop hidden">
+    <div class="modal-card short-card">
+      <div class="modal-title short-title">⚠ Short Circuit Detected!</div>
+      <pre id="shortModalBody" class="short-body"></pre>
+      <div class="modal-actions">
+        <button id="shortOkBtn" class="verify-btn">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="solver.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
